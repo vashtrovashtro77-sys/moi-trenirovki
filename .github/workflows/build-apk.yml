@@ -1,0 +1,68 @@
+
+name: Build Moi Trenirovki APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download repository
+        uses: actions/checkout@v4
+
+      - name: Extract project
+        run: |
+          unzip -q moi_trenirovki_android_project.zip -d extracted
+          test -f extracted/workout_android_project/package.json
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        working-directory: extracted/workout_android_project
+        run: npm install
+
+      - name: Build notifications module
+        working-directory: extracted/workout_android_project
+        run: npm run build
+
+      - name: Add Android
+        working-directory: extracted/workout_android_project
+        run: npx cap add android
+
+      - name: Install app icons
+        working-directory: extracted/workout_android_project
+        run: cp -R resources/android/* android/app/src/main/res/
+
+      - name: Sync Android
+        working-directory: extracted/workout_android_project
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: extracted/workout_android_project/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: moi-trenirovki-apk
+          path: extracted/workout_android_project/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
